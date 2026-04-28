@@ -8,13 +8,17 @@ S1_TOKEN="eyJ1cmwiOiAiaHR0cHM6Ly9hcHNlMS0yMDAyLnNlbnRpbmVsb25lLm5ldCIsICJzaXRlX2
 
 # --- PROSES INSTALASI ---
 echo "==============================================="
-echo "   SENTINELONE INSTALLATION AGENT"
+echo "   SENTINELONE INSTALLATION AGENT (CENTOS)"
 echo "==============================================="
 
+# Cek apakah user menjalankan sebagai root/sudo
+if [ "$EUID" -ne 0 ]; then 
+  echo "[ERROR] Harap jalankan script ini dengan sudo atau sebagai root."
+  exit 1
+fi
+
 echo -n "1. Memulai download... "
-# Gunakan -# untuk progress bar garis (#), --show-error agar tetap tahu jika gagal
-# Jika private, tambahkan: -H "Authorization: token $GITHUB_TOKEN"
-curl -L -# -o s1-agent.deb "$S1_URL"
+curl -L -# -o "$INSTALLER_FILE" "$S1_URL"
 
 if [ $? -eq 0 ]; then
     echo "   [OK] Download selesai."
@@ -23,20 +27,28 @@ else
     exit 1
 fi
 
-echo "2. Menginstal paket .deb (mohon tunggu)..."
-sudo dpkg -i s1-agent.deb > /dev/null 2>&1
+echo "2. Menginstal paket .rpm..."
+# Menggunakan yum/dnf lebih baik daripada 'rpm -i' karena menangani dependensi otomatis
+yum localinstall -y "$INSTALLER_FILE" > /dev/null 2>&1
+
+if [ $? -eq 0 ]; then
+    echo "   [OK] Instalasi berhasil."
+else
+    echo "   [ERROR] Instalasi gagal!"
+    exit 1
+fi
 
 echo "3. Konfigurasi Site Token..."
-sudo /opt/sentinelone/bin/sentinelctl management token set "$S1_TOKEN"
+/opt/sentinelone/bin/sentinelctl management token set "$S1_TOKEN"
 
 echo "4. Menjalankan Agent..."
-sudo /opt/sentinelone/bin/sentinelctl control start
+/opt/sentinelone/bin/sentinelctl control start
 
 echo "5. Membersihkan file installer..."
-rm s1-agent.deb
+rm -f "$INSTALLER_FILE"
 
 echo "==============================================="
 echo "INSTALASI SELESAI!"
 echo "Status Agent Saat Ini:"
-sudo /opt/sentinelone/bin/sentinelctl control status
+/opt/sentinelone/bin/sentinelctl control status
 echo "==============================================="

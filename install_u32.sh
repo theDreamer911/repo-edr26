@@ -6,15 +6,13 @@ S1_TOKEN="eyJ1cmwiOiAiaHR0cHM6Ly9hcHNlMS0yMDAyLnNlbnRpbmVsb25lLm5ldCIsICJzaXRlX2
 # Tambahkan GITHUB_TOKEN di bawah jika repo private
 # GITHUB_TOKEN="ghp_xxxx" 
 
-# --- PROSES INSTALASI ---
 echo "==============================================="
 echo "   SENTINELONE INSTALLATION AGENT"
 echo "==============================================="
 
 echo -n "1. Memulai download... "
-# Gunakan -# untuk progress bar garis (#), --show-error agar tetap tahu jika gagal
-# Jika private, tambahkan: -H "Authorization: token $GITHUB_TOKEN"
-curl -L -# -o s1-agent.deb "$S1_URL"
+# Kita download dengan nama file yang lebih sederhana saja
+curl -L -# -o SentinelAgent-aarch64_linux_aarch64_v25_4_2_21.deb "$S1_URL"
 
 if [ $? -eq 0 ]; then
     echo "   [OK] Download selesai."
@@ -23,8 +21,19 @@ else
     exit 1
 fi
 
-echo "2. Menginstal paket .deb (mohon tunggu)..."
-sudo dpkg -i s1-agent.deb > /dev/null 2>&1
+echo "2. Menginstal paket .deb..."
+# Hapus > /dev/null supaya kalau error kelihatan kenapa
+sudo dpkg -i SentinelAgent-aarch64_linux_aarch64_v25_4_2_21.deb || {
+    echo "   [!] Ada masalah dependency, mencoba memperbaiki..."
+    sudo apt-get install -f -y
+    sudo dpkg -i SentinelAgent-aarch64_linux_aarch64_v25_4_2_21.deb
+}
+
+# Cek apakah folder sentinelone benar-benar ada setelah install
+if [ ! -f "/opt/sentinelone/bin/sentinelctl" ]; then
+    echo "   [ERROR] File sentinelctl tidak ditemukan! Instalasi GAGAL."
+    exit 1
+fi
 
 echo "3. Konfigurasi Site Token..."
 sudo /opt/sentinelone/bin/sentinelctl management token set "$S1_TOKEN"
@@ -33,7 +42,7 @@ echo "4. Menjalankan Agent..."
 sudo /opt/sentinelone/bin/sentinelctl control start
 
 echo "5. Membersihkan file installer..."
-rm s1-agent.deb
+rm SentinelAgent-aarch64_linux_aarch64_v25_4_2_21.deb
 
 echo "==============================================="
 echo "INSTALASI SELESAI!"
